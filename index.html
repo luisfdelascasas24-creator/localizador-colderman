@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
 <title>Localizador de Productos · Colderman</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📦</text></svg>" />
@@ -51,7 +52,38 @@
 </script>
 
 <!-- La app (JSX transformado en el navegador por Babel) -->
-<script type="text/babel" src="app.js"></script>
+<script>
+  // Descarga SIEMPRE la version mas nueva de app.js (sin usar la copia vieja del telefono).
+  // Solo si no hay internet usa la ultima copia buena que guardo antes.
+  (async function () {
+    var KEY = "localizador-app-js";
+    var src = null;
+    try {
+      var r = await fetch("app.js?t=" + Date.now(), { cache: "no-store" });
+      if (r.ok) {
+        src = await r.text();
+        try { localStorage.setItem(KEY, src); } catch (e) {}
+      }
+    } catch (e) {}
+    if (!src) {
+      try { src = localStorage.getItem(KEY); } catch (e) {}
+    }
+    var root = document.getElementById("root");
+    if (!src) {
+      root.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;color:#c00;font-family:sans-serif;font-size:14px;text-align:center;padding:24px;">Sin conexion a internet. Abre la app de nuevo cuando tengas senal.</div>';
+      return;
+    }
+    try {
+      var code = Babel.transform(src, { presets: [["react", { runtime: "classic" }]] }).code;
+      var el = document.createElement("script");
+      el.textContent = code;
+      document.body.appendChild(el);
+    } catch (e) {
+      root.innerHTML = '<div style="padding:24px;font-family:sans-serif;color:#c00;">No se pudo iniciar la app. Recarga la pagina.</div>';
+      console.error(e);
+    }
+  })();
+</script>
 
 </body>
 </html>
