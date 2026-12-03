@@ -710,6 +710,10 @@ function CompressorLocator() {
   const [newName, setNewName] = useState("");
   const [stock, setStock] = useState({});
   const [stockDate, setStockDate] = useState(null);
+  const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
+  const [fromCache, setFromCache] = useState(false);
+  const [lastSync, setLastSync] = useState(null);
+  const [slowLoad, setSlowLoad] = useState(false);
   const inputRef = useRef(null);
   const saveTimer = useRef(null);
   const undoTimer = useRef(null);
@@ -721,6 +725,20 @@ function CompressorLocator() {
   useEffect(() => {
     dataRef.current = data;
   }, [data]);
+
+  // Estado de conexion: aviso cuando no hay internet y pista si la carga tarda
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    const t = setTimeout(() => setSlowLoad(true), 8000);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+      clearTimeout(t);
+    };
+  }, []);
 
   useEffect(() => {
     namesRef.current = names;
@@ -820,8 +838,10 @@ function CompressorLocator() {
     let seeded = false;
     const col = db.collection("ubicaciones");
     const unsub = col.onSnapshot(
-      { includeMetadataChanges: false },
+      { includeMetadataChanges: true },
       async (snap) => {
+        setFromCache(snap.metadata.fromCache);
+        if (!snap.metadata.fromCache) setLastSync(new Date());
         const obj = {};
         const known = new Set();
         snap.forEach((d) => {
@@ -1042,7 +1062,14 @@ function CompressorLocator() {
   if (loading || !data) {
     return (
       <div className="w-full h-64 flex items-center justify-center text-gray-400 text-sm">
-        Cargando ubicaciones...
+        <div className="text-center px-6">
+          Cargando ubicaciones...
+          {(slowLoad || !online) && (
+            <div className="mt-2 text-red-500">
+              {online ? "La conexion esta lenta. Sigue intentando..." : "Sin conexion a internet. Se cargara apenas vuelva."}
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -1052,6 +1079,13 @@ function CompressorLocator() {
   return (
     <div className="w-full max-w-md md:max-w-2xl lg:max-w-4xl mx-auto bg-neutral-50 min-h-screen font-sans">
       <div className="sticky top-0 z-10 bg-neutral-900 text-white px-4 pt-5 pb-4 shadow-md">
+        {(!online || fromCache) && (
+          <div className="mb-3 -mx-1 rounded-md bg-red-600 text-white text-xs font-medium px-3 py-2">
+            Sin conexion: los datos pueden estar desactualizados.
+            {lastSync ? ` Ultima sincronizacion ${lastSync.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}.` : ""}
+            {" "}No muevas productos hasta tener internet.
+          </div>
+        )}
         <div className="flex items-center gap-2 mb-1">
           <Package size={20} className="text-amber-400" />
           <h1 className="text-base font-semibold tracking-tight">Localizador de Productos</h1>
@@ -1059,6 +1093,7 @@ function CompressorLocator() {
         <p className="text-xs text-neutral-400 mb-3">
           Colderman · varias bodegas · datos compartidos
           {stockDate ? ` · stock al ${stockDate}` : ""}
+          {lastSync && online && !fromCache ? ` · sincronizado ${lastSync.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}` : ""}
         </p>
         <div className="relative">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
