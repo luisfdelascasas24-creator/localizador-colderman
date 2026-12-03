@@ -770,16 +770,16 @@ function CompressorLocator() {
         } catch (e) {}
         setStock(STOCK_SEED);
         setStockDate(STOCK_SNAPSHOT_DATE);
-        return;
       }
-      try {
-        const r = await storageGet(STOCK_KEY);
-        if (r && r.value) {
-          const parsed = JSON.parse(r.value);
+      // Escucha en vivo: cuando GitHub Actions actualiza el stock desde Bsale, se ve sin recargar.
+      db.collection("localizador").doc(STOCK_KEY).onSnapshot((snap) => {
+        try {
+          if (!snap.exists) return;
+          const parsed = JSON.parse(snap.data().value);
           setStock(parsed.values || {});
           setStockDate(parsed.date || null);
-        }
-      } catch (e) {}
+        } catch (e) {}
+      });
     })();
   }, []);
 
