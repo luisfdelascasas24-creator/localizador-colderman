@@ -1,0 +1,27 @@
+name: Sincronizar stock desde Bsale
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # cada 30 minutos
+  workflow_dispatch:          # permite ejecutarlo a mano
+
+concurrency:
+  group: sync-stock
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sincronizar stock
+        run: node scripts/sync-stock.mjs
+        env:
+          BSALE_TOKEN: ${{ secrets.BSALE_TOKEN }}
+          BSALE_OFFICE: "Casa Matriz"
+          FIREBASE_PROJECT_ID: localizador-colderman
+          FIREBASE_API_KEY: AIzaSyAw5ZV9I8CbXD10XnQOiqxBA9hmdL2ktwI
